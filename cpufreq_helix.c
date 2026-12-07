@@ -15,6 +15,7 @@
 #include <linux/irq_work.h>
 #include <linux/kthread.h>
 #include <linux/sched/cpufreq.h>
+#include <linux/sched/cputime.h>
 #include <linux/sched/topology.h>
 #include <uapi/linux/sched/types.h>
 #include <trace/hooks/sched.h>
@@ -432,15 +433,13 @@ static unsigned int get_next_freq(struct hxgov_policy *sg_policy,
 static void hxgov_get_util(struct hxgov_cpu *sg_cpu)
 {
 	struct rq *rq = cpu_rq(sg_cpu->cpu);
-	unsigned long min, max, util;
 
 	sg_cpu->max = arch_scale_cpu_capacity(sg_cpu->cpu);
 	sg_cpu->bw_dl = cpu_bw_dl(rq);
-	util = effective_cpu_util(sg_cpu->cpu, cpu_util_cfs(sg_cpu->cpu),
-				  &min, &max);
-	sg_cpu->uclamp_min = min;
-	sg_cpu->uclamp_max = max;
-	sg_cpu->util = clamp(util, min, max);
+	sg_cpu->util = effective_cpu_util(sg_cpu->cpu, cpu_util_cfs(sg_cpu->cpu),
+					  FREQUENCY_UTIL, NULL);
+	sg_cpu->uclamp_min = uclamp_rq_get(rq, UCLAMP_MIN);
+	sg_cpu->uclamp_max = uclamp_rq_get(rq, UCLAMP_MAX);
 }
 
 static bool hxgov_iowait_reset(struct hxgov_cpu *sg_cpu, u64 time,
